@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { supabase } from './supabaseClient'
 
 // ─── Task definitions ────────────────────────────────────────────────────────
@@ -153,7 +153,6 @@ function TaskCard({ task, userName }) {
   const [checkins, setCheckins] = useState([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const channelRef = useRef(null)
 
   const fetchCheckins = useCallback(async () => {
     const { data } = await supabase
@@ -168,21 +167,9 @@ function TaskCard({ task, userName }) {
 
   useEffect(() => {
     fetchCheckins()
-
-    // real-time subscription
-    channelRef.current = supabase
-      .channel(`checkins-${task.id}`)
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'checkins',
-        filter: `task_id=eq.${task.id}`,
-      }, () => fetchCheckins())
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channelRef.current)
-    }
+    // Poll every 5 seconds instead of websocket
+    const interval = setInterval(fetchCheckins, 5000)
+    return () => clearInterval(interval)
   }, [fetchCheckins, task.id])
 
   const isChecked = checkins.some(c => c.name.toLowerCase() === userName.toLowerCase())
